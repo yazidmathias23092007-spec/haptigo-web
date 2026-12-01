@@ -15,10 +15,15 @@ Proyecto académico desarrollado para el curso **1ASI0784 - HCI for UX Design** 
 
 ## Estructura del Repositorio
 
-- `index.html`: Interfaz interactiva organizada en 7 vistas independientes con estructura semántica HTML5, soporte ARIA y criterios de accesibilidad basados en WCAG 2.2.
-- `styles.css`: Sistema visual alineado a la guía de estilos (*Dark 900* `#05070B`, *Primary 700* `#0B7A68`, *Danger 700* `#D93025`) y diseño responsivo con punto de corte en `920 px` (`320 px` a `1440 px`).
-- `script.js`: Navegación entre vistas, simulador interactivo de proximidad (`0,2 m` a `2,5 m`), botón de seguridad con pulsación sostenida (`1,5 s`), storyboard accesible de 5 escenas, acordeón FAQ y validación local de formulario.
-- `manual-haptigo.txt`: Manual de inducción y uso seguro descargable en formato de texto plano accesible.
+- `index.html`: Interfaz interactiva organizada en 7 vistas independientes (`Inicio`, `Funcionamiento`, `Simulador`, `Demostración`, `Ficha técnica`, `Recursos` y `Contacto`) con estructura semántica HTML5, soporte ARIA, tabla técnica accesible y criterios de accesibilidad basados en WCAG 2.2 AA/AAA.
+- `styles.css`: Sistema visual alineado a la guía de estilos (*Dark 900* `#05070B`, *Primary 700* `#0B7A68`, *Brand 500* `#0E9C86`, *Danger 700* `#D93025`, *Background* `#F2F2F7`, *Ink* `#1C1C1E`), con áreas táctiles mínimas de `48 × 48 px`, anillo de foco visible de `3 px` y diseño responsivo con punto de corte en `920 px` (`320 px` a `1440 px`).
+- `script.js`: Navegación entre vistas con sincronización de ruta (`hash`), menú móvil con trampa de foco y cierre por tecla `Escape`, simulador interactivo de proximidad (`0,2 m` a `2,5 m`) con botones rápidos, calibración por zona (`Probar`), alerta de batería baja (`< 15 %`), tono opcional por conducción ósea, botón de seguridad con pulsación sostenida (`1,5 s`) y guardado en `localStorage`, prueba aleatoria para especialistas O&M, storyboard accesible de 5 escenas, acordeón FAQ y validación local de formulario.
+- `manual-haptigo.txt`: Manual de inducción y uso seguro descargable en formato de texto plano accesible con patrones hápticos, advertencias de seguridad (HU-040) y canales de contacto directo.
+
+## Canales de Contacto y Soporte
+
+- **Teléfono / WhatsApp accesible:** `970366474`
+- **Correo electrónico:** `1924yazidmathias23092007@gmail.com`
 
 ## Integrantes del Equipo
 
