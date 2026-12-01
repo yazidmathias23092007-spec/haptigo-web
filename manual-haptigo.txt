@@ -1,21 +1,30 @@
 ====================================================================
 HAPTIGO - MANUAL DE INDUCCION Y USO SEGURO (VERSION ACCESIBLE TXT)
-Universidad Peruana de Ciencias Aplicadas (UPC) - 1ASI0784
+Universidad Peruana de Ciencias Aplicadas (UPC) - 1ASI0784 (NRC 15398)
 ====================================================================
 
 1. QUE ES HAPTIGO (AVISO DE SEGURIDAD HU-040)
 HaptiGo (dispositivo Haptic One) es una herramienta complementaria de
 asistencia microespacial para obstaculos frontales a la altura del torso
-o la cabeza (< 2 m, cono de 35 grados). NUNCA sustituye el uso del
-baston blanco ni las tecnicas de Orientacion y Movilidad.
+o la cabeza (< 2,0 m, cono frontal de 35 grados). NUNCA sustituye el uso
+del baston blanco ni las tecnicas de Orientacion y Movilidad (O&M).
 
-2. ZONAS Y PATRONES VIBROTACTILES
-- Zona Lejana (1,0 m a 2,0 m): Patron suave y espaciado.
-- Zona Cercana (0,5 m a 1,0 m): Patron ritmico medio.
-- Zona Muy Cercana (< 0,5 m): Patron intenso y continuo de alerta critica.
-- Bateria baja (< 15 %): Tres pulsos largos cada 10 minutos.
+2. ZONAS Y PATRONES VIBROTACTILES (HU-002 / HU-019)
+- Zona Lejana (1,0 m a 2,0 m): 1 barra · Patron suave y espaciado.
+- Zona Cercana (0,5 m a 1,0 m): 2 barras · Patron ritmico medio.
+- Zona Muy Cercana (< 0,5 m): 3 barras · Patron intenso y continuo de
+  alerta critica (detengase y explore el entorno con su baston blanco).
+- Bateria baja (< 15 %): Tres pulsos largos cada 10 minutos (HU-006).
 
-3. PREVENCION DE ERRORES (HU-014)
+3. PREVENCION DE ERRORES Y CONTROL (HU-014)
 - Para detener la asistencia activa, mantenga presionado el boton rojo
   "Mantener 1,5 s para finalizar asistencia" durante 1,5 segundos.
+- El canal auditivo ambiental permanece libre; el audio por conduccion
+  osea es completamente opcional (HU-005 / HU-020).
+
+4. CANALES DE CONTACTO Y SOPORTE TECNICO (HU-048)
+- Telefono / Llamada directa: 970366474
+- WhatsApp accesible: 970366474
+- Correo electronico: 1924yazidmathias23092007@gmail.com
+- Horario de atencion: Lunes a viernes de 9:00 a 18:00 h.
 ====================================================================

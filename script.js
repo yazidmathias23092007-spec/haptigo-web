@@ -1,6 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
   /* ========================================================================
-     1. SISTEMA DE NAVEGACIÓN POR SLIDES SEPARADOS
+     1. NAVEGACIÓN ENTRE LAS 7 VISTAS (Desktop, Tablet y Mobile)
      ======================================================================== */
   const slides = Array.from(document.querySelectorAll('.slide'));
   const navItems = Array.from(document.querySelectorAll('.nav-item, .nav-cta'));
@@ -21,9 +21,19 @@ document.addEventListener('DOMContentLoaded', () => {
     'Contacto'
   ];
 
+  const slideHashes = [
+    'inicio',
+    'funcionamiento',
+    'simulador',
+    'demostracion',
+    'ficha-tecnica',
+    'recursos',
+    'contacto'
+  ];
+
   let currentSlide = 0;
 
-  function goToSlide(index) {
+  function goToSlide(index, updateHash = true) {
     if (index < 0 || index >= slides.length) return;
     currentSlide = index;
 
@@ -35,7 +45,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     navItems.forEach((btn) => {
       const target = Number(btn.dataset.goSlide);
-      btn.classList.toggle('is-active', target === currentSlide);
+      const isMatch = target === currentSlide;
+      btn.classList.toggle('is-active', isMatch);
+      if (isMatch) {
+        btn.setAttribute('aria-current', 'page');
+      } else {
+        btn.removeAttribute('aria-current');
+      }
     });
 
     mobilePills.forEach((btn) => {
@@ -61,6 +77,10 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         btnNext.textContent = `Siguiente: ${slideNames[currentSlide + 1]} →`;
       }
+    }
+
+    if (updateHash && window.history && window.history.replaceState) {
+      window.history.replaceState(null, '', `#${slideHashes[currentSlide]}`);
     }
 
     if (viewport) {
@@ -90,40 +110,70 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Navegación con flechas del teclado cuando no se edita un campo
-  document.addEventListener('keydown', (e) => {
-    const tag = document.activeElement?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    if (e.key === 'ArrowRight') goToSlide(currentSlide + 1);
-    if (e.key === 'ArrowLeft') goToSlide(currentSlide - 1);
-  });
-
   /* ========================================================================
-     2. MENÚ MÓVIL PANTALLA COMPLETA (Figma Mobile)
+     2. MENÚ MÓVIL ACCESIBLE (Trampa de foco y tecla Escape - HU-047)
      ======================================================================== */
   const mobileOverlay = document.getElementById('mobile-menu-overlay');
   const mobileOpenBtn = document.getElementById('mobile-menu-open');
   const mobileCloseBtn = document.getElementById('mobile-menu-close');
 
-  function closeMobileMenu() {
+  function openMobileMenu() {
     if (!mobileOverlay) return;
+    mobileOverlay.hidden = false;
+    if (mobileOpenBtn) mobileOpenBtn.setAttribute('aria-expanded', 'true');
+    const firstFocusable = mobileOverlay.querySelector('button');
+    if (firstFocusable) firstFocusable.focus();
+  }
+
+  function closeMobileMenu(restoreFocus = false) {
+    if (!mobileOverlay || mobileOverlay.hidden) return;
     mobileOverlay.hidden = true;
-    if (mobileOpenBtn) mobileOpenBtn.setAttribute('aria-expanded', 'false');
+    if (mobileOpenBtn) {
+      mobileOpenBtn.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) mobileOpenBtn.focus();
+    }
   }
 
   if (mobileOpenBtn && mobileOverlay) {
-    mobileOpenBtn.addEventListener('click', () => {
-      mobileOverlay.hidden = false;
-      mobileOpenBtn.setAttribute('aria-expanded', 'true');
-    });
+    mobileOpenBtn.addEventListener('click', openMobileMenu);
   }
 
   if (mobileCloseBtn) {
-    mobileCloseBtn.addEventListener('click', closeMobileMenu);
+    mobileCloseBtn.addEventListener('click', () => closeMobileMenu(true));
   }
 
+  document.addEventListener('keydown', (e) => {
+    if (mobileOverlay && !mobileOverlay.hidden) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeMobileMenu(true);
+        return;
+      }
+      if (e.key === 'Tab') {
+        const focusables = Array.from(mobileOverlay.querySelectorAll('button'));
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+      return;
+    }
+
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.getAttribute('role') === 'slider') return;
+    if (e.key === 'ArrowRight') goToSlide(currentSlide + 1);
+    if (e.key === 'ArrowLeft') goToSlide(currentSlide - 1);
+  });
+
   /* ========================================================================
-     3. SIMULADOR INTERACTIVO DE PROXIMIDAD (Idéntico a Figma)
+     3. SIMULADOR INTERACTIVO DE PROXIMIDAD (HU-001..HU-022)
      ======================================================================== */
   const slider = document.getElementById('distance-slider');
   const distOutput = document.getElementById('distance-output');
@@ -135,32 +185,81 @@ document.addEventListener('DOMContentLoaded', () => {
   const patternText = document.getElementById('pattern-text');
   const statusLed = document.getElementById('status-led');
   const statusBadge = document.getElementById('status-badge');
+  const batteryLabel = document.getElementById('battery-label');
+  const btnToggleBattery = document.getElementById('btn-toggle-battery');
+  const audioSelect = document.getElementById('audio-select');
   const presetChips = document.querySelectorAll('.preset-chip');
   const segBtns = document.querySelectorAll('.seg-btn');
+  const zoneTestBtns = document.querySelectorAll('[data-zone-test]');
   const btnPulse = document.getElementById('btn-test-pulse');
   const btnToggleSim = document.getElementById('btn-toggle-sim');
 
+  const previewIntensity = document.getElementById('preview-intensity');
+  const previewAudio = document.getElementById('preview-audio');
+
   let intensity = 'Media';
   let paused = false;
+  let lowBattery = false;
+  let audioCtx = null;
 
   function formatComma(num) {
     return `${num.toFixed(1).replace('.', ',')} m`;
   }
 
+  function playOptionalTone(zone) {
+    if (!audioSelect || paused) return;
+    const mode = audioSelect.value;
+    if (mode === 'none') return;
+    if (mode === 'critical' && zone !== 'muy-cercano') return;
+
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioCtx) audioCtx = new AudioContextClass();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = zone === 'muy-cercano' ? 660 : zone === 'cercano' ? 520 : 420;
+      gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.16);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.17);
+    } catch (_) {
+      // Silencioso si el navegador restringe Web Audio
+    }
+  }
+
   function vibratePattern(zone) {
     if (paused) return;
-    ringsBox.classList.add('is-pulsing');
-    setTimeout(() => ringsBox.classList.remove('is-pulsing'), 230);
+    if (ringsBox) {
+      ringsBox.classList.add('is-pulsing');
+      setTimeout(() => ringsBox.classList.remove('is-pulsing'), 230);
+    }
 
     if ('vibrate' in navigator) {
       const k = intensity === 'Suave' ? 0.7 : intensity === 'Alta' ? 1.4 : 1;
-      if (zone === 'muy-cercano') navigator.vibrate([Math.round(240 * k), 60, Math.round(240 * k)]);
-      else if (zone === 'cercano') navigator.vibrate([Math.round(140 * k), 90, Math.round(140 * k)]);
-      else if (zone === 'lejano') navigator.vibrate(Math.round(90 * k));
+      if (zone === 'battery-low') {
+        navigator.vibrate([320, 120, 320, 120, 320]);
+      } else if (zone === 'muy-cercano') {
+        navigator.vibrate([Math.round(240 * k), 60, Math.round(240 * k)]);
+      } else if (zone === 'cercano') {
+        navigator.vibrate([Math.round(140 * k), 90, Math.round(140 * k)]);
+      } else if (zone === 'lejano') {
+        navigator.vibrate(Math.round(90 * k));
+      }
+    }
+
+    if (zone !== 'battery-low') {
+      playOptionalTone(zone);
     }
   }
 
   function renderSimulator() {
+    if (!slider) return;
     const val = parseFloat(slider.value);
     const label = formatComma(val);
     distOutput.textContent = label;
@@ -176,34 +275,39 @@ document.addEventListener('DOMContentLoaded', () => {
     ringsBox.classList.remove('state-muy-cercano', 'state-fuera');
 
     if (paused) {
-      statusBadge.textContent = 'SIMULACIÓN EN PAUSA';
+      statusBadge.textContent = 'ASISTENCIA DETENIDA / EN PAUSA';
       simTitle.textContent = 'Simulación en pausa';
-      simSubtitle.textContent = 'No se representa una alerta. Reanuda para explorar nuevamente.';
+      simSubtitle.textContent = 'No se emiten alertas hápticas. Pulsa "Reanudar alertas" para continuar.';
       patternText.textContent = 'Actuador táctil en espera';
+      slider.setAttribute('aria-valuetext', `${label} — Simulación en pausa`);
       return;
     }
 
-    statusBadge.textContent = 'ASISTENCIA ACTIVA · 0–2 M';
+    statusBadge.textContent = 'ASISTENCIA ACTIVA · CONO 35°';
+    const batNote = lowBattery ? ' · Aviso batería baja (< 15 %)' : '';
 
     if (val > 2.0) {
       statusLed.className = 'dot-teal';
       ringsBox.classList.add('state-fuera');
       simTitle.textContent = 'Fuera de rango';
-      simSubtitle.textContent = `Sin alerta representada · ${label} · Fuera de rango no equivale a entorno libre.`;
+      simSubtitle.textContent = `Sin alerta activa · ${label} · Usa siempre tu bastón blanco${batNote}.`;
       patternText.textContent = 'Sin patrón táctil activo (> 2,0 m)';
+      slider.setAttribute('aria-valuetext', `${label} — Fuera de rango`);
     } else if (val >= 1.0) {
       statusLed.className = 'dot-teal';
       bars[0].classList.add('is-lit');
       simTitle.textContent = 'Obstáculo lejano';
-      simSubtitle.textContent = `Obstáculo lejano · patrón suave · ${label} · Intensidad ${intensity}.`;
-      patternText.textContent = 'Patrón suave y espaciado (1,0 – 2,0 m)';
+      simSubtitle.textContent = `Obstáculo lejano · patrón suave · ${label} · Intensidad ${intensity}${batNote}.`;
+      patternText.textContent = '1 barra · Patrón suave y espaciado (1,0 – 2,0 m)';
+      slider.setAttribute('aria-valuetext', `${label} — Obstáculo lejano`);
     } else if (val >= 0.5) {
       statusLed.className = 'dot-teal';
       bars[0].classList.add('is-lit');
       bars[1].classList.add('is-lit');
       simTitle.textContent = 'Obstáculo cercano';
-      simSubtitle.textContent = `Obstáculo cercano · patrón medio · ${label} · Intensidad ${intensity}.`;
-      patternText.textContent = 'Patrón rítmico medio (0,5 – 1,0 m)';
+      simSubtitle.textContent = `Obstáculo cercano · patrón medio · ${label} · Intensidad ${intensity}${batNote}.`;
+      patternText.textContent = '2 barras · Patrón rítmico medio (0,5 – 1,0 m)';
+      slider.setAttribute('aria-valuetext', `${label} — Obstáculo cercano`);
     } else {
       statusLed.className = 'dot-red';
       bars[0].classList.add('is-lit');
@@ -212,29 +316,42 @@ document.addEventListener('DOMContentLoaded', () => {
       barsIndicator.classList.add('is-red');
       ringsBox.classList.add('state-muy-cercano');
       simTitle.textContent = 'Obstáculo muy cercano';
-      simSubtitle.textContent = `Obstáculo muy cercano · patrón intenso · ${label} · Intensidad ${intensity}.`;
-      patternText.textContent = 'Patrón intenso y continuo (< 0,5 m)';
+      simSubtitle.textContent = `Obstáculo muy cercano · alerta crítica · ${label} · Intensidad ${intensity}${batNote}.`;
+      patternText.textContent = '3 barras · Patrón intenso y continuo (< 0,5 m)';
+      slider.setAttribute('aria-valuetext', `${label} — Obstáculo muy cercano`);
     }
+  }
+
+  function triggerByDistance(v) {
+    if (v < 0.5) vibratePattern('muy-cercano');
+    else if (v < 1.0) vibratePattern('cercano');
+    else if (v <= 2.0) vibratePattern('lejano');
   }
 
   if (slider) {
     slider.addEventListener('input', renderSimulator);
-    slider.addEventListener('change', () => {
-      const v = parseFloat(slider.value);
-      if (v < 0.5) vibratePattern('muy-cercano');
-      else if (v < 1.0) vibratePattern('cercano');
-      else if (v <= 2.0) vibratePattern('lejano');
-    });
+    slider.addEventListener('change', () => triggerByDistance(parseFloat(slider.value)));
   }
 
   presetChips.forEach((chip) => {
     chip.addEventListener('click', () => {
       slider.value = chip.dataset.preset;
       renderSimulator();
-      const v = parseFloat(slider.value);
-      if (v < 0.5) vibratePattern('muy-cercano');
-      else if (v < 1.0) vibratePattern('cercano');
-      else if (v <= 2.0) vibratePattern('lejano');
+      triggerByDistance(parseFloat(slider.value));
+    });
+  });
+
+  zoneTestBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const dist = parseFloat(btn.dataset.zoneTest);
+      slider.value = String(dist);
+      if (paused) {
+        paused = false;
+        btnToggleSim.setAttribute('aria-pressed', 'false');
+        btnToggleSim.textContent = 'Pausar alertas';
+      }
+      renderSimulator();
+      triggerByDistance(dist);
     });
   });
 
@@ -247,17 +364,48 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.classList.add('is-active');
       btn.setAttribute('aria-checked', 'true');
       intensity = btn.dataset.intensity;
+      if (previewIntensity) previewIntensity.textContent = intensity;
       renderSimulator();
       vibratePattern('cercano');
     });
   });
 
+  if (audioSelect) {
+    audioSelect.addEventListener('change', () => {
+      if (previewAudio) {
+        const labels = {
+          none: 'Desactivado',
+          critical: 'Solo críticos',
+          all: 'Activado'
+        };
+        previewAudio.textContent = labels[audioSelect.value] || 'Solo críticos';
+      }
+      renderSimulator();
+    });
+  }
+
+  if (btnToggleBattery) {
+    btnToggleBattery.addEventListener('click', () => {
+      lowBattery = !lowBattery;
+      btnToggleBattery.setAttribute('aria-pressed', String(lowBattery));
+      btnToggleBattery.classList.toggle('is-low', lowBattery);
+      if (lowBattery) {
+        btnToggleBattery.textContent = 'Batería: 14 % (¡Alerta < 15 %!)';
+        batteryLabel.textContent = 'Batería: 14 % (3 pulsos largos)';
+        batteryLabel.classList.add('is-low');
+        vibratePattern('battery-low');
+      } else {
+        btnToggleBattery.textContent = 'Batería: 82 % (Normal)';
+        batteryLabel.textContent = 'Batería: 82 % (~7 h)';
+        batteryLabel.classList.remove('is-low');
+      }
+      renderSimulator();
+    });
+  }
+
   if (btnPulse) {
     btnPulse.addEventListener('click', () => {
-      const v = parseFloat(slider.value);
-      if (v < 0.5) vibratePattern('muy-cercano');
-      else if (v < 1.0) vibratePattern('cercano');
-      else vibratePattern('lejano');
+      triggerByDistance(parseFloat(slider.value));
     });
   }
 
@@ -265,13 +413,13 @@ document.addEventListener('DOMContentLoaded', () => {
     btnToggleSim.addEventListener('click', () => {
       paused = !paused;
       btnToggleSim.setAttribute('aria-pressed', String(paused));
-      btnToggleSim.textContent = paused ? 'Reanudar simulación' : 'Pausar simulación';
+      btnToggleSim.textContent = paused ? 'Reanudar alertas' : 'Pausar alertas';
       renderSimulator();
     });
   }
 
   /* ========================================================================
-     4. PULSACIÓN SOSTENIDA DE 1,5 s (HU-014)
+     4. PULSACIÓN SOSTENIDA DE 1,5 s Y GUARDADO EN LOCALSTORAGE (HU-014 / HU-022)
      ======================================================================== */
   const btnHold = document.getElementById('btn-hold-stop');
   const holdFill = document.getElementById('hold-fill');
@@ -280,6 +428,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let holdStartedAt = 0;
 
   function beginHold() {
+    if (holdFrame) cancelAnimationFrame(holdFrame);
     holdStartedAt = Date.now();
     holdFrame = requestAnimationFrame(tickHold);
   }
@@ -290,14 +439,28 @@ document.addEventListener('DOMContentLoaded', () => {
     if (pct >= 100) {
       paused = true;
       btnToggleSim.setAttribute('aria-pressed', 'true');
-      btnToggleSim.textContent = 'Reanudar simulación';
-      holdText.textContent = 'Asistencia detenida correctamente';
+      btnToggleSim.textContent = 'Reanudar alertas';
+      holdText.textContent = 'Recorrido finalizado · Configuración guardada';
       renderSimulator();
+      statusBadge.textContent = 'SESIÓN FINALIZADA · HU-022';
+      simTitle.textContent = 'Recorrido finalizado';
+      simSubtitle.textContent = `El dispositivo dejó de emitir alertas. Intensidad "${intensity}" guardada localmente.`;
+
+      try {
+        localStorage.setItem('haptigo_last_session', JSON.stringify({
+          intensity,
+          audio: audioSelect ? audioSelect.value : 'critical',
+          finishedAt: new Date().toISOString()
+        }));
+      } catch (_) {
+        // Ignorar si localStorage no está disponible
+      }
+
       if ('vibrate' in navigator) navigator.vibrate(180);
       setTimeout(() => {
         holdFill.style.width = '0%';
         holdText.textContent = 'Mantener 1,5 s para finalizar asistencia';
-      }, 2200);
+      }, 2600);
     } else {
       holdFrame = requestAnimationFrame(tickHold);
     }
@@ -314,10 +477,39 @@ document.addEventListener('DOMContentLoaded', () => {
     btnHold.addEventListener('mouseup', endHold);
     btnHold.addEventListener('mouseleave', endHold);
     btnHold.addEventListener('touchend', endHold);
+    btnHold.addEventListener('touchcancel', endHold);
+    btnHold.addEventListener('keydown', (e) => {
+      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+        e.preventDefault();
+        beginHold();
+      }
+    });
+    btnHold.addEventListener('keyup', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') endHold();
+    });
+    btnHold.addEventListener('blur', endHold);
   }
 
   /* ========================================================================
-     5. STORYBOARD DEMOSTRACIÓN ACCESIBLE (5 Escenas de Figma)
+     5. MÓDULO ESPECIALISTAS O&M: PRUEBA DE SEÑAL ALEATORIA (HU-033 / HU-038)
+     ======================================================================== */
+  const btnOmRandom = document.getElementById('btn-om-random');
+  const omFeedback = document.getElementById('om-quiz-feedback');
+  if (btnOmRandom && omFeedback) {
+    const omSignals = [
+      { label: 'Zona Lejana (1,5 m · pulso suave)', pattern: [90] },
+      { label: 'Zona Cercana (0,8 m · doble pulso medio)', pattern: [140, 90, 140] },
+      { label: 'Zona Muy cercana (< 0,5 m · alerta crítica)', pattern: [240, 60, 240] }
+    ];
+    btnOmRandom.addEventListener('click', () => {
+      const pick = omSignals[Math.floor(Math.random() * omSignals.length)];
+      omFeedback.textContent = `Señal emitida: ${pick.label}`;
+      if ('vibrate' in navigator) navigator.vibrate(pick.pattern);
+    });
+  }
+
+  /* ========================================================================
+     6. STORYBOARD DEMOSTRACIÓN ACCESIBLE (5 Escenas - HU-042)
      ======================================================================== */
   const scenes = [
     {
@@ -330,7 +522,7 @@ document.addEventListener('DOMContentLoaded', () => {
       tag: 'ZONA LEJANA · 1,0 M – 2,0 M',
       title: '1,5 m · Patrón suave',
       cc: '[Subtítulos CC]: "A una distancia ficticia de un metro y medio, la pantalla indica zona lejana y emite un pulso lento y espaciado."',
-      ad: '[Descripción sonora AD]: El indicador central muestra 1,5 metros con una barra activa en verde oscuro; el peatón recibe una advertencia temprana.'
+      ad: '[Descripción sonora AD]: El indicador central muestra 1,5 metros con una barra activa; el peatón recibe una advertencia temprana.'
     },
     {
       tag: 'ZONA CERCANA · 0,5 M – 1,0 M',
@@ -363,6 +555,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const sbAd = document.getElementById('sb-scene-ad');
   const sbDots = document.querySelectorAll('.sb-dot');
   const btnSbPlay = document.getElementById('btn-sb-play');
+  const btnSbPrev = document.getElementById('btn-sb-prev');
   const btnSbNext = document.getElementById('btn-sb-next');
   const btnSbCc = document.getElementById('btn-sb-cc');
   const btnSbAd = document.getElementById('btn-sb-ad');
@@ -382,6 +575,10 @@ document.addEventListener('DOMContentLoaded', () => {
     d.addEventListener('click', () => renderScene(Number(d.dataset.scene)));
   });
 
+  if (btnSbPrev) {
+    btnSbPrev.addEventListener('click', () => renderScene(sceneIdx - 1));
+  }
+
   if (btnSbNext) {
     btnSbNext.addEventListener('click', () => renderScene(sceneIdx + 1));
   }
@@ -390,7 +587,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btnSbPlay.addEventListener('click', () => {
       sbPlaying = !sbPlaying;
       btnSbPlay.setAttribute('aria-pressed', String(sbPlaying));
-      btnSbPlay.textContent = sbPlaying ? 'Pausar' : 'Reproducir';
+      btnSbPlay.textContent = sbPlaying ? 'Pausar secuencia' : 'Reproducir secuencia';
       if (sbPlaying) {
         sbTimer = setInterval(() => renderScene(sceneIdx + 1), 3800);
       } else {
@@ -418,8 +615,18 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* ========================================================================
-     6. ACORDEÓN FAQ Y FORMULARIO DE CONTACTO (HU-043 / HU-045)
+     7. RECURSOS: VISTA PREVIA MANUAL, ACORDEÓN FAQ Y FORMULARIO (HU-043..046)
      ======================================================================== */
+  const btnPreviewManual = document.getElementById('btn-preview-manual');
+  const manualPreviewBox = document.getElementById('manual-preview-box');
+  if (btnPreviewManual && manualPreviewBox) {
+    btnPreviewManual.addEventListener('click', () => {
+      const expanded = btnPreviewManual.getAttribute('aria-expanded') === 'true';
+      btnPreviewManual.setAttribute('aria-expanded', String(!expanded));
+      manualPreviewBox.hidden = expanded;
+    });
+  }
+
   document.querySelectorAll('.faq-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const open = btn.getAttribute('aria-expanded') === 'true';
@@ -443,38 +650,45 @@ document.addEventListener('DOMContentLoaded', () => {
 
       formAlert.hidden = true;
       formAlert.className = 'form-alert';
+      [name, email, msg].forEach((el) => el.removeAttribute('aria-invalid'));
 
       if (!name.value.trim()) {
-        formAlert.textContent = 'Revisa los campos: el nombre completo es obligatorio.';
+        formAlert.textContent = 'Error: El nombre completo es obligatorio.';
         formAlert.classList.add('is-err');
         formAlert.hidden = false;
+        name.setAttribute('aria-invalid', 'true');
         name.focus();
         return;
       }
 
       if (!email.value.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
-        formAlert.textContent = 'Revisa los campos: introduce un correo electrónico válido.';
+        formAlert.textContent = 'Error: El correo electrónico es obligatorio y debe tener formato válido.';
         formAlert.classList.add('is-err');
         formAlert.hidden = false;
+        email.setAttribute('aria-invalid', 'true');
         email.focus();
         return;
       }
 
       if (!msg.value.trim()) {
-        formAlert.textContent = 'Revisa los campos: escribe tu mensaje o consulta.';
+        formAlert.textContent = 'Error: Escribe tu mensaje o consulta antes de enviar.';
         formAlert.classList.add('is-err');
         formAlert.hidden = false;
+        msg.setAttribute('aria-invalid', 'true');
         msg.focus();
         return;
       }
 
-      formAlert.textContent = 'Solicitud enviada correctamente. Datos validados: nos contactaremos en menos de 48 horas.';
+      formAlert.textContent = 'Solicitud recibida. Nos contactaremos en menos de 48 horas (soporte: 970366474 / 1924yazidmathias23092007@gmail.com).';
       formAlert.classList.add('is-ok');
       formAlert.hidden = false;
       contactForm.reset();
     });
   }
 
+  // Inicializar simulador y vista inicial (soporta hash en URL)
   renderSimulator();
-  goToSlide(0);
+  const initialHash = window.location.hash.replace('#', '');
+  const hashIndex = slideHashes.indexOf(initialHash);
+  goToSlide(hashIndex >= 0 ? hashIndex : 0, false);
 });
